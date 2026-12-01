@@ -7,8 +7,14 @@ def create_points_base(points_file):
         for line in lines:
             line = line.split()
             line_len = len(line)
-            x = line[0]
-            y = line[1]
+            if line_len == 2:
+                line.append("0.00")
+
+            if float(line[2]) == 0:
+                line[2] = "0.00"
+
+            x = round(float(line[0]), 2)
+            y = round(float(line[1]), 2)
             h = line[2]
 
             if line_len == 4:
@@ -29,13 +35,15 @@ def create_points_base(points_file):
 def specify_precision(h: str):
     decimal_part = h.split(".")[-1]
     precision = len(decimal_part)
-
-    if h == "0.00":
+    if h in ["0.00", "0.000"]:
         return 3
-    if precision == 1:
+    elif precision == 1:
         return 2
-    if precision == 2:
+    elif precision == 2:
         return 1
+    else:
+        print(h)
+        raise ValueError("Unknown precision")
 
 
 def purge_points(points) -> dict:
@@ -52,10 +60,9 @@ def purge_points(points) -> dict:
 
 
 def save_points(points: dict, out_file):
-    print(points)
     with open(out_file, "w", encoding="utf-8") as f:
         for point in points.values():
-            f.write(f"{point["x"]}\t{point["y"]}\t{point["h"]}\n")
+            f.write("{}\t{}\t{}\n".format(point["x"], point["y"], point["h"]))
 
 
 def remove_duplicates(input, output):
