@@ -1,4 +1,5 @@
 from bs4 import BeautifulSoup
+from pathlib import Path
 
 
 def get_cell_values(cell):
@@ -12,10 +13,10 @@ def get_cell_values(cell):
 
 
 def html2txt(input_file, output_file):
-    with open("tabela.html", "r", encoding="cp1250") as f:
+    with open(input_file, "r", encoding="cp1250") as f:
         soup = BeautifulSoup(f, "html.parser")
 
-    with open("tabela.txt", "w", encoding="utf-8") as f:
+    with open(output_file, "w", encoding="utf-8") as f:
 
         for tr in soup.find_all("tr"):
             cells = tr.find_all("td")
@@ -38,3 +39,17 @@ def html2txt(input_file, output_file):
                         values.append("")
 
                 f.write(" ".join(values).rstrip() + "\n")
+
+
+def append_to_file(input: Path | str | None, output_file, mode):
+    if input == None:
+        return
+
+    if mode == "file":
+        with open(input, "r", encoding="utf-8") as source:
+            content = source.read()
+    elif input is not Path:
+        content = input
+
+    with open(output_file, "a", encoding="utf-8") as destination:
+        destination.write(str(content))

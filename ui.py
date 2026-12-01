@@ -1,17 +1,23 @@
 import tkinter as tk
-from conversion import html2txt
-from clearing import remove_duplicates
+from conversion import html2txt, append_to_file
+from clearing import remove_duplicates, clear_text_file
 from tkinter import filedialog
+from pathlib import Path
 
 
 def startup_ui():
     root = tk.Tk()
     root.title("Konwerter")
-    root.geometry("700x250")
+    root.geometry("800x250")
 
     def wybierz_html():
         filepath = filedialog.askopenfilename(
-            title="Wybierz plik HTML", filetypes=[("Pliki HTML", "*.html *.htm")]
+            title="Wybierz plik HTML/tekstowy",
+            filetypes=[
+                ("Obsługiwane pliki wykazów", "*"),
+                ("Pliki HTML", "*.html *.htm"),
+                ("Pliki tekstowe", "*.txt"),
+            ],
         )
 
         if filepath:
@@ -20,7 +26,9 @@ def startup_ui():
 
     def wybierz_txt():
         filepath = filedialog.asksaveasfilename(
-            title="Wybierz plik TXT", filetypes=[("Pliki tekstowe", "*.txt")]
+            title="Wybierz plik TXT",
+            filetypes=[("Pliki tekstowe", "*.txt")],
+            defaultextension=".txt",
         )
 
         if filepath:
@@ -28,16 +36,28 @@ def startup_ui():
             txt_entry.insert(0, filepath)
 
     def konwertuj_na_txt():
-        inputfilepath = html_entry.get()
-        outputfilepath = txt_entry.get()
+
+        inputfilepath = Path(html_entry.get())
+        outputfilepath = inputfilepath.with_suffix(".txt")
         if not inputfilepath:
             status_label.config(text="Nie wybrano pliku HTML")
             return
 
-        print("Konwertuję:", inputfilepath, "→")
+        print("Konwertuję:", inputfilepath, "→", outputfilepath)
         html2txt(inputfilepath, outputfilepath)
 
         status_label.config(text="Konwersja zakończona")
+        return outputfilepath
+
+    def dodaj_do_pliku():
+        input_file = Path(html_entry.get())
+        points_list = Path(txt_entry.get())
+        if input_file.suffix != (".txt"):
+            file_to_append = konwertuj_na_txt()
+            append_to_file(file_to_append, points_list, mode="file")
+        else:
+            text_to_append = clear_text_file(input_file)
+            append_to_file(text_to_append, points_list, mode="text")
 
     def usun_duplikaty():
         filepath = txt_entry.get()
@@ -50,7 +70,7 @@ def startup_ui():
         remove_duplicates(filepath, outpath)
 
     # HTML
-    tk.Label(root, text="Plik HTML:").pack(anchor="w", padx=20, pady=(15, 5))
+    tk.Label(root, text="Plik HTML lub txt:").pack(anchor="w", padx=20, pady=(15, 5))
 
     html_frame = tk.Frame(root)
     html_frame.pack(fill="x", padx=20)
@@ -63,7 +83,7 @@ def startup_ui():
     )
 
     # TXT
-    tk.Label(root, text="Plik TXT:").pack(anchor="w", padx=20, pady=(15, 5))
+    tk.Label(root, text="Docelowy plik .txt:").pack(anchor="w", padx=20, pady=(15, 5))
 
     txt_frame = tk.Frame(root)
     txt_frame.pack(fill="x", padx=20)
@@ -83,6 +103,10 @@ def startup_ui():
         side="left", padx=10
     )
 
+    tk.Button(
+        button_frame, text="Dodaj do pliku docelowego", command=dodaj_do_pliku
+    ).pack(side="left", padx=10)
+
     tk.Button(button_frame, text="Usuń duplikaty", command=usun_duplikaty).pack(
         side="left", padx=10
     )
@@ -92,3 +116,7 @@ def startup_ui():
     status_label.pack()
 
     root.mainloop()
+
+
+if __name__ == "__main__":
+    startup_ui()

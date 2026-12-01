@@ -1,3 +1,6 @@
+from pathlib import Path
+
+
 def create_points_base(points_file):
     with open(points_file, "r", encoding="utf-8") as f:
         lines = f.readlines()
@@ -61,11 +64,36 @@ def purge_points(points) -> dict:
 
 def save_points(points: dict, out_file):
     with open(out_file, "w", encoding="utf-8") as f:
+        index = 1
         for point in points.values():
-            f.write("{}\t{}\t{}\n".format(point["x"], point["y"], point["h"]))
+            f.write(
+                "{}\t{}\t{}\t{}\n".format(index, point["x"], point["y"], point["h"])
+            )
+            index += 1
 
 
 def remove_duplicates(input, output):
     points = create_points_base(input)
     points_purged = purge_points(points)
     save_points(points_purged, output)
+
+
+# do ewentualnej poprawy
+def clear_text_file(input: Path, x_index=1, y_index=2, z_index=3):
+    output = ""
+    max_parts = max(x_index, y_index, z_index)
+    with open(input, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    for line in lines:
+        parts = line.split()
+        if len(parts) < max_parts:
+            continue
+        try:
+            x = float(parts[x_index])
+            y = float(parts[y_index])
+            z = float(parts[z_index])
+            new_line = f"{x}\t{y}\t{z}\n"
+            output += new_line
+        except ValueError:
+            continue
+    return output

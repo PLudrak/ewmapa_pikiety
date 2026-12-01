@@ -2,3 +2,7 @@ __pycache__/
 tabela.html
 tabela.txt
 
+build/
+main.spec
+pliki
+.cograph/graph-cache.json
