@@ -6,3 +6,7 @@ build/
 main.spec
 pliki
 .cograph/graph-cache.json
+duplikaty_1.py
+punkty_filtered.txt
+punkty_removed.txt
+punkty.txt
