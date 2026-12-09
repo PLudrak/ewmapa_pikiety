@@ -119,10 +119,9 @@ def save_points(points: dict, out_file):
             index += 1
 
 
-def remove_duplicates(input, output):
+def remove_duplicates(input, output, threshold=0.015):
     points = create_points_base(input)
-    points_purged = purge_points(points)
-    points_purged2 = purge_points_with_filter(points)
+    points_purged = purge_points_with_filter(points, threshold)
     save_points(points_purged, output)
 
 
