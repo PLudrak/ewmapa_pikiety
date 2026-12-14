@@ -150,12 +150,12 @@ def remove_duplicates(input, output, threshold=0.015):
 # do ewentualnej poprawy
 def clear_text_file(input: Path, x_index=1, y_index=2, z_index=3):
     output = ""
-    max_parts = max(x_index, y_index, z_index)
+    required_columns = max(x_index, y_index, z_index) + 1
     with open(input, "r", encoding="utf-8") as f:
         lines = f.readlines()
     for line in lines:
         parts = line.split()
-        if len(parts) < max_parts:
+        if len(parts) < required_columns:
             continue
         try:
             x = float(parts[x_index])

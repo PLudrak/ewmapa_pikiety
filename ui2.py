@@ -9,6 +9,8 @@ from conversion import append_to_file, html2txt
 class ConverterApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
+        self._txt_column_path: Path | None = None
+        self._txt_column_indexes: tuple[int, int, int] | None = None
         self.root.title("EWMapa - konwerter wykazów")
         self.root.geometry("920x620")
         self.root.minsize(760, 540)
@@ -219,9 +221,144 @@ class ConverterApp:
             ],
         )
         if filepath:
+            path = Path(filepath)
+            column_indexes = None
+            if path.suffix.lower() == ".txt":
+                column_indexes = self._choose_txt_columns(path)
+                if column_indexes is None:
+                    return
+
             self.source_entry.delete(0, tk.END)
-            self.source_entry.insert(0, filepath)
+            self.source_entry.insert(0, str(path))
+            self._txt_column_path = path if column_indexes is not None else None
+            self._txt_column_indexes = column_indexes
             self.set_status("Wybrano plik wejściowy")
+
+    def _choose_txt_columns(
+        self, path: Path
+    ) -> tuple[int, int, int] | None:
+        preview_rows = []
+        column_count = 0
+
+        try:
+            with path.open("r", encoding="utf-8") as source:
+                for line in source:
+                    columns = line.split()
+                    if not columns:
+                        continue
+
+                    column_count = max(column_count, len(columns))
+                    if len(preview_rows) < 3:
+                        preview_rows.append(columns)
+        except (OSError, UnicodeError) as error:
+            messagebox.showerror(
+                "Nie można odczytać pliku TXT",
+                str(error),
+                parent=self.root,
+            )
+            return None
+
+        if column_count < 3:
+            messagebox.showerror(
+                "Za mało kolumn",
+                "Plik TXT musi zawierać co najmniej trzy kolumny X, Y i Z.",
+                parent=self.root,
+            )
+            return None
+
+        preview_text = "\n".join(
+            f"Wiersz {row_number}: "
+            + " | ".join(
+                f"{column_number}: {value}"
+                for column_number, value in enumerate(columns, start=1)
+            )
+            for row_number, columns in enumerate(preview_rows, start=1)
+        )
+
+        defaults = (2, 3, 4) if column_count >= 4 else (1, 2, 3)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Podgląd i kolumny pliku TXT")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+
+        body = ttk.Frame(dialog, padding=16)
+        body.pack(fill="both", expand=True)
+
+        ttk.Label(
+            body,
+            text="Podgląd pierwszych 3 niepustych wierszy (kolumny numerowane od 1):",
+        ).pack(anchor="w")
+        ttk.Label(
+            body,
+            text=preview_text,
+            justify="left",
+            font=("Consolas", 9),
+            wraplength=700,
+        ).pack(anchor="w", fill="x", pady=(8, 14))
+
+        selectors = ttk.Frame(body)
+        selectors.pack(fill="x")
+        column_options = tuple(str(number) for number in range(1, column_count + 1))
+        column_vars = [
+            tk.StringVar(master=dialog, value=str(default))
+            for default in defaults
+        ]
+
+        for column_number, (label, variable) in enumerate(
+            zip(("X", "Y", "Z"), column_vars)
+        ):
+            ttk.Label(selectors, text=f"Kolumna {label}:").grid(
+                row=0,
+                column=column_number * 2,
+                sticky="w",
+                padx=(0, 6),
+            )
+            ttk.Combobox(
+                selectors,
+                textvariable=variable,
+                values=column_options,
+                state="readonly",
+                width=7,
+            ).grid(
+                row=0,
+                column=column_number * 2 + 1,
+                sticky="w",
+                padx=(0, 18),
+            )
+
+        result: dict[str, tuple[int, int, int] | None] = {"indexes": None}
+
+        def accept_columns() -> None:
+            indexes = tuple(int(variable.get()) - 1 for variable in column_vars)
+            if len(set(indexes)) != 3:
+                messagebox.showerror(
+                    "Nieprawidłowy wybór",
+                    "Kolumny X, Y i Z muszą być różne.",
+                    parent=dialog,
+                )
+                return
+
+            result["indexes"] = indexes
+            dialog.destroy()
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(16, 0))
+        ttk.Button(
+            buttons,
+            text="Anuluj",
+            command=dialog.destroy,
+        ).pack(side="right")
+        ttk.Button(
+            buttons,
+            text="Zastosuj",
+            command=accept_columns,
+            style="Primary.TButton",
+        ).pack(side="right", padx=(0, 8))
+
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.grab_set()
+        self.root.wait_window(dialog)
+        return result["indexes"]
 
     def choose_destination(self) -> None:
         filepath = filedialog.asksaveasfilename(
@@ -266,7 +403,9 @@ class ConverterApp:
                 html2txt(source, converted)
                 append_to_file(converted, destination, mode="file")
             else:
-                text = clear_text_file(source)
+                if self._txt_column_indexes is None:
+                    raise ValueError("Nie wybrano kolumn X, Y i Z dla pliku TXT")
+                text = clear_text_file(source, *self._txt_column_indexes)
                 append_to_file(text, destination, mode="text")
         except Exception as error:
             self.set_status(f"Błąd dodawania: {error}", error=True)
@@ -349,6 +488,14 @@ class ConverterApp:
         if path.suffix.lower() not in (".html", ".htm", ".txt"):
             self.set_status("Obsługiwane są tylko pliki HTML i TXT", error=True)
             return None
+
+        if path.suffix.lower() == ".txt" and self._txt_column_path != path:
+            column_indexes = self._choose_txt_columns(path)
+            if column_indexes is None:
+                self.set_status("Nie wybrano kolumn z pliku TXT", error=True)
+                return None
+            self._txt_column_path = path
+            self._txt_column_indexes = column_indexes
 
         return path
 
