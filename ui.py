@@ -36,12 +36,13 @@ def startup_ui():
             txt_entry.insert(0, filepath)
 
     def konwertuj_na_txt():
-
-        inputfilepath = Path(html_entry.get())
-        outputfilepath = inputfilepath.with_suffix(".txt")
-        if not inputfilepath:
+        input_path = html_entry.get()
+        if not input_path:
             status_label.config(text="Nie wybrano pliku HTML")
             return
+
+        inputfilepath = Path(input_path)
+        outputfilepath = inputfilepath.with_suffix(".txt")
 
         print("Konwertuję:", inputfilepath, "→", outputfilepath)
         html2txt(inputfilepath, outputfilepath)
@@ -50,14 +51,32 @@ def startup_ui():
         return outputfilepath
 
     def dodaj_do_pliku():
-        input_file = Path(html_entry.get())
-        points_list = Path(txt_entry.get())
-        if input_file.suffix != (".txt"):
+        input_path = html_entry.get()
+        if not input_path:
+            status_label.config(text="Nie wybrano pliku HTML lub TXT")
+            return
+
+        points_path = txt_entry.get()
+        if not points_path:
+            status_label.config(text="Nie wybrano pliku TXT")
+            return
+
+        input_file = Path(input_path)
+        points_list = Path(points_path)
+        if input_file.suffix.lower() != ".txt":
             file_to_append = konwertuj_na_txt()
+            if file_to_append is None:
+                return
             append_to_file(file_to_append, points_list, mode="file")
         else:
             text_to_append = clear_text_file(input_file)
             append_to_file(text_to_append, points_list, mode="text")
+
+        added_files_text.config(state="normal")
+        added_files_text.insert(tk.END, f"{input_file.name}\n")
+        added_files_text.see(tk.END)
+        added_files_text.config(state="disabled")
+        status_label.config(text=f"Dodano {input_file.name} do pliku docelowego")
 
     def usun_duplikaty():
         filepath = txt_entry.get()
@@ -109,6 +128,7 @@ def startup_ui():
 
     added_files_text = tk.Text(button_frame, width=40, height=4)
     added_files_text.grid(row=0, column=0, rowspan=2, padx=(0, 20))
+    added_files_text.config(state="disabled")
 
     top_button_frame = tk.Frame(button_frame)
     top_button_frame.grid(row=0, column=1, pady=(0, 8))

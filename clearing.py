@@ -69,8 +69,15 @@ def distance(point_a, point_b):
 
 
 def purge_points_with_filter(points, threshold=0.01):
+    unique_points, _, _ = _purge_points_with_filter_and_stats(points, threshold)
+    return unique_points
+
+
+def _purge_points_with_filter_and_stats(points, threshold):
     unique_points = {}
     next_id = 0
+    exact_duplicates = 0
+    threshold_duplicates = 0
 
     for point in points:
         nearest_id = None
@@ -88,25 +95,22 @@ def purge_points_with_filter(points, threshold=0.01):
             next_id += 1
         else:
             existing = unique_points[nearest_id]
+            if point["xy"] == existing["xy"]:
+                exact_duplicates += 1
+            else:
+                threshold_duplicates += 1
 
             if point["precision"] < existing["precision"]:
-                print(
-                    f"Punkt: ({dpoint(point)}) "
-                    f"- sąsiad: ({dpoint(existing)}), "
-                    f"dystans: {nearest_distance:.3f}, "
-                    f"zachowano: ({dpoint(point)})"
-                )
                 unique_points[nearest_id] = point
-            else:
+            elif point["precision"] == 1:
                 print(
-                    f"Punkt: ({dpoint(point)}) "
-                    f"- sąsiad: ({dpoint(existing)}), "
+                    f"Punkt najwyższej precyzji odrzucony: ({dpoint(point)}) "
+                    f"- zachowano: ({dpoint(existing)}), "
                     f"dystans: {nearest_distance:.3f}, "
-                    f"zachowano: ({dpoint(existing)})"
+                    f"próg: {threshold:.3f}"
                 )
 
-    print(len(points), "->", len(unique_points))
-    return unique_points
+    return unique_points, exact_duplicates, threshold_duplicates
 
 
 def save_points(points: dict, out_file):
@@ -121,8 +125,26 @@ def save_points(points: dict, out_file):
 
 def remove_duplicates(input, output, threshold=0.015):
     points = create_points_base(input)
-    points_purged = purge_points_with_filter(points, threshold)
+    precision_counts = {1: 0, 2: 0, 3: 0}
+    for point in points:
+        precision_counts[point["precision"]] += 1
+
+    points_purged, exact_duplicates, threshold_duplicates = (
+        _purge_points_with_filter_and_stats(points, threshold)
+    )
+    output_precision_counts = {1: 0, 2: 0, 3: 0}
+    for point in points_purged.values():
+        output_precision_counts[point["precision"]] += 1
+
     save_points(points_purged, output)
+    return {
+        "input_count": len(points),
+        "output_count": len(points_purged),
+        "exact_duplicates": exact_duplicates,
+        "threshold_duplicates": threshold_duplicates,
+        "precision_counts": precision_counts,
+        "output_precision_counts": output_precision_counts,
+    }
 
 
 # do ewentualnej poprawy
