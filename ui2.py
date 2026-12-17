@@ -151,6 +151,14 @@ class ConverterApp:
         )
         self.append_button.pack(side="left", padx=10)
 
+        self.dxf_button = ttk.Button(
+            actions,
+            text="Generuj DXF",
+            command=self.generate_dxf,
+            style="Primary.TButton",
+        )
+        self.dxf_button.pack(side="left")
+
         duplicate_card = ttk.LabelFrame(
             parent,
             text="Usuwanie duplikatów",
@@ -387,6 +395,51 @@ class ConverterApp:
         self.set_status(f"Konwersja zakończona: {output.name}")
         self.add_history(f"{source.name} -> {output.name}")
         return output
+
+    def generate_dxf(self) -> None:
+        source = self._get_destination_path(require_existing=True)
+        if source is None:
+            return
+
+        output_name = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Zapisz wynikowy DXF",
+            initialdir=str(source.parent),
+            initialfile=f"{source.stem}_rozsuniete.dxf",
+            defaultextension=".dxf",
+            filetypes=[("Pliki DXF", "*.dxf")],
+        )
+        if not output_name:
+            return
+
+        output = Path(output_name)
+        try:
+            from rozsuwanie_punktow import generate_dxf
+
+            stats = generate_dxf(source, output)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.set_status(f"Błąd generowania DXF: {error}", error=True)
+            messagebox.showerror(
+                "Błąd generowania DXF",
+                str(error),
+                parent=self.root,
+            )
+            return
+
+        self.set_status(f"Wygenerowano {output.name}")
+        self.add_history(f"DXF: {output.name}")
+        messagebox.showinfo(
+            "Generowanie DXF zakończone",
+            (
+                f"Zapisano plik:\n{output}\n\n"
+                f"Liczba punktów: {stats['point_count']}\n"
+                f"Liczba etykiet: {stats['label_count']}\n"
+                f"Etykiety wymagające awaryjnego odsunięcia: "
+                f"{stats['failed_count']}\n\n"
+                "Warstwy: PUNKTY, PUNKTY_NUMERY, LINIE_PROWADZACE"
+            ),
+            parent=self.root,
+        )
 
     def append_to_destination(self) -> None:
         source = self._get_source_path()
